@@ -61,6 +61,52 @@ export function scopeLabel(scope: Scope): string {
   }
 }
 
+/** Severidade em 1 palavra de leigo (para o resumo claro). */
+export function plainRiskWord(score: number): string {
+  switch (tierOf(score)) {
+    case "critical":
+      return "Risco muito alto";
+    case "elevated":
+      return "Risco alto";
+    case "attention":
+      return "Risco moderado";
+    default:
+      return "Risco baixo";
+  }
+}
+
+/**
+ * Frase única em linguagem de leigo: o que significa o índice para esta região.
+ * Não cita jargão (NOTAM/DECEA/corredor) — isso fica no detalhe técnico.
+ */
+export function plainRiskSentence(score: number, regionLabel: string): string {
+  const where = regionLabel || "a região monitorada";
+  switch (tierOf(score)) {
+    case "critical":
+      return `Há chance relevante de detritos caírem perto de ${where}. Trate como prioridade.`;
+    case "elevated":
+      return `${where} está na faixa mais provável de queda. Acompanhe de perto.`;
+    case "attention":
+      return `${where} pode ser afetada, mas ainda com bastante incerteza.`;
+    default:
+      return `${where} está sob acompanhamento de rotina, sem sinal de risco imediato.`;
+  }
+}
+
+/** O que fazer, em linguagem de leigo (a versão operacional fica em recommendedAction). */
+export function plainAction(score: number): string {
+  switch (tierOf(score)) {
+    case "critical":
+      return "Avise as autoridades responsáveis e prepare resposta na janela prevista.";
+    case "elevated":
+      return "Coloque as equipes em prontidão e reavalie a cada atualização.";
+    case "attention":
+      return "Mantenha o acompanhamento; a previsão deve ficar mais precisa com o tempo.";
+    default:
+      return "Nenhuma ação imediata necessária.";
+  }
+}
+
 /** Ação operacional recomendada — derivada do tier e do tipo de região. */
 export function recommendedAction(score: number, scope: Scope): string {
   const tier = tierOf(score);

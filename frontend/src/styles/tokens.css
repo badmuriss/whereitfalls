@@ -10,10 +10,28 @@
   --text: #e6eaf2;
   --text-dim: #8a93a6;
   --text-mute: #5c6478;
-  --accent: #f0a202; /* hazard amber — único acento de chrome */
+  --accent: #34d3c0; /* teal calmo — acento de chrome (Ameba command-center) */
   --accent-hi: #ff6b35;
+  --hazard: #f0a202; /* âmbar — reservado para alerta/janela ativa */
   --signal: #3dd6c4;
   --ok: #4ade80;
+
+  /* painel claro (rails) — superfícies brancas/glass sobre casca escura */
+  --ink: #0f1729;
+  --ink-dim: #475569;
+  --ink-mute: #8a94a6;
+  --panel-light: #fbfcfe;
+  --panel-light-2: #f1f5fb;
+  --panel-light-3: #e4eaf3;
+  --panel-hairline: rgba(15, 23, 41, 0.09);
+  --panel-hairline-2: rgba(15, 23, 41, 0.16);
+  --panel-shadow: 0 18px 40px -24px rgba(6, 12, 28, 0.55), 0 2px 8px -4px rgba(6, 12, 28, 0.4);
+
+  /* severidade legível sobre fundo claro (hue mantido, contraste AA) */
+  --tier-monitor-ink: #0e9384;
+  --tier-attention-ink: #b45309;
+  --tier-elevated-ink: #c2410c;
+  --tier-critical-ink: #dc2626;
 
   /* severidade (espelha lib/severity.ts) */
   --tier-monitor: #3dd6c4;

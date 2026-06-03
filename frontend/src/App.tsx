@@ -7,7 +7,9 @@ import logoUrl from "./assets/whereitfalls-mark.svg";
 import { EventHeader } from "./components/EventHeader";
 import { EventSelector } from "./components/EventSelector";
 import { ExposurePanel } from "./components/ExposurePanel";
+import { PlainSummary } from "./components/PlainSummary";
 import { StageToggle, type StageView } from "./components/StageToggle";
+import { Term } from "./components/Term";
 import { useNow } from "./hooks/useNow";
 import { formatClockUtc } from "./lib/format";
 import { scoreToIndex, tierStyle } from "./lib/severity";
@@ -108,13 +110,13 @@ export function App() {
         <div className="topbar__brand">
           <img src={logoUrl} alt="" aria-hidden />
           <strong>WhereItFalls</strong>
-          <span className="topbar__tag">Alerta de reentrada</span>
+          <span className="topbar__tag">Monitor de queda de detritos espaciais</span>
         </div>
         <div className="topbar__right">
           <span className="topbar__clock">{formatClockUtc(new Date(now))}</span>
           <span className="topbar__source">
             <i className="status-dot" aria-hidden />
-            Space-Track · ao vivo
+            Dados oficiais · ao vivo
           </span>
         </div>
       </header>
@@ -122,20 +124,20 @@ export function App() {
       <div className="layout">
         <aside className="rail rail--left" aria-label="Contexto global e seleção de evento">
           <section className="summary">
-            <Stat icon={<Activity size={16} strokeWidth={1.75} />} label="Objetos monitorados" value={state.reentries.length} />
+            <Stat icon={<Activity size={16} strokeWidth={1.75} />} label="Quedas previstas" value={state.reentries.length} />
             <Stat
               icon={<ShieldAlert size={16} strokeWidth={1.75} />}
-              label="Índice máximo global"
+              label="Maior risco agora"
               value={scoreToIndex(maxScore)}
               tier={maxScore ? tierStyle(maxScore).tier : undefined}
             />
-            <Stat icon={<Radar size={16} strokeWidth={1.75} />} label="Regiões críticas" value={criticalCount} tier={criticalCount ? "critical" : undefined} />
+            <Stat icon={<Radar size={16} strokeWidth={1.75} />} label="Áreas em alerta" value={criticalCount} tier={criticalCount ? "critical" : undefined} />
           </section>
 
           <section className="panel selector-panel">
             <div className="panel__head">
               <RadioTower size={15} strokeWidth={1.75} />
-              <span>Reentradas monitoradas</span>
+              <span>Quedas previstas</span>
             </div>
             {state.loading ? (
               <Skeleton rows={5} />
@@ -177,11 +179,14 @@ export function App() {
           <Legend />
         </main>
 
-        <aside className="rail rail--right" aria-label="Exposição no solo">
+        <aside className="rail rail--right" aria-label="Quem pode ser afetado">
+          {!state.loading && focusedEvent ? (
+            <PlainSummary event={focusedEvent} leadRisk={leadRisk} />
+          ) : null}
           <section className="panel">
             <div className="panel__head">
               <ShieldAlert size={15} strokeWidth={1.75} />
-              <span>Exposição no solo</span>
+              <span>Detalhe técnico no solo</span>
             </div>
             {state.loading ? <Skeleton rows={4} /> : <ExposurePanel regions={focusedRegions} />}
           </section>
@@ -227,7 +232,9 @@ function Legend() {
           {l.label}
         </span>
       ))}
-      <span className="legend__scale">índice 0–100 · proximidade × exposição</span>
+      <span className="legend__scale">
+        <Term term="índice">índice 0–100</Term> · quanto maior, mais atenção
+      </span>
     </div>
   );
 }

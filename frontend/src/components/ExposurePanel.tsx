@@ -4,6 +4,7 @@ import type { RiskRegion } from "../api/types";
 import { formatWindow } from "../lib/format";
 import { recommendedAction, scopeLabel, scoreToIndex, tierStyle } from "../lib/severity";
 import { RiskBadge } from "./RiskBadge";
+import { Term } from "./Term";
 
 interface ExposurePanelProps {
   regions: RiskRegion[];
@@ -15,7 +16,7 @@ export function ExposurePanel({ regions }: ExposurePanelProps) {
   if (!lead) {
     return (
       <div className="exposure empty-state">
-        <p>Sem corredor de risco acima do filtro para este objeto.</p>
+        <p>Nenhuma área de risco identificada para este objeto no momento.</p>
       </div>
     );
   }
@@ -35,17 +36,21 @@ export function ExposurePanel({ regions }: ExposurePanelProps) {
       </div>
 
       <p className="exposure__hint">
-        Índice = proximidade ao corredor × exposição. Não é probabilidade de impacto.
+        <Term term="índice">Índice</Term> = proximidade ao{" "}
+        <Term term="corredor">corredor</Term> × exposição. Não é probabilidade de impacto.
       </p>
 
       <div className="exposure__action" role="note">
         <CircleAlert size={15} strokeWidth={1.75} />
-        <span>{recommendedAction(lead.score, lead.scope)}</span>
+        <span>
+          <strong className="exposure__action-label">Ação operacional:</strong>{" "}
+          {recommendedAction(lead.score, lead.scope)}
+        </span>
       </div>
 
       <div className="exposure__assets">
         <span className="exposure__assets-head">
-          Ativos sob o corredor
+          Locais e estruturas na área
           <em>{assets.length}</em>
         </span>
         {assets.length ? (
@@ -59,14 +64,14 @@ export function ExposurePanel({ regions }: ExposurePanelProps) {
           </ul>
         ) : (
           <p className="exposure__assets-empty">
-            Corredor majoritariamente sobre área despovoada — sem ativos críticos nomeados.
+            Área majoritariamente despovoada — sem locais críticos identificados.
           </p>
         )}
       </div>
 
       {otherRegions.length ? (
         <div className="exposure__others">
-          <span className="exposure__others-head">Outras regiões no corredor</span>
+          <span className="exposure__others-head">Outras áreas afetadas</span>
           <ul>
             {otherRegions.map((r) => (
               <li key={`${r.prediction_id}-${r.region}`} data-tier={tierStyle(r.score).tier}>
@@ -79,7 +84,9 @@ export function ExposurePanel({ regions }: ExposurePanelProps) {
         </div>
       ) : null}
 
-      <span className="exposure__window">Janela {formatWindow(lead.window_utc[0], lead.window_utc[1])}</span>
+      <span className="exposure__window">
+        <Term term="janela">Janela</Term> {formatWindow(lead.window_utc[0], lead.window_utc[1])}
+      </span>
     </div>
   );
 }

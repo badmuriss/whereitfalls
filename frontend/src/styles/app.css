@@ -96,6 +96,28 @@
   gap: var(--s3);
   overflow: auto;
   scrollbar-width: thin;
+
+  /* Painel claro (Ameba command-center): re-escopa os tokens de design para
+     dark-on-light. Todo componente filho herda a versão clara sem edição. */
+  --surface: var(--panel-light);
+  --surface-2: var(--panel-light-2);
+  --surface-3: var(--panel-light-3);
+  --text: var(--ink);
+  --text-dim: var(--ink-dim);
+  --text-mute: var(--ink-mute);
+  --hairline: var(--panel-hairline);
+  --hairline-2: var(--panel-hairline-2);
+  --accent: #0d9488; /* teal escuro — contraste AA sobre branco */
+  --tier-monitor: var(--tier-monitor-ink);
+  --tier-attention: var(--tier-attention-ink);
+  --tier-elevated: var(--tier-elevated-ink);
+  --tier-critical: var(--tier-critical-ink);
+}
+
+/* elevação das superfícies claras sobre a casca escura */
+.rail .panel,
+.rail .stat {
+  box-shadow: var(--panel-shadow);
 }
 
 /* ---------- panels ---------- */
@@ -710,6 +732,107 @@
   text-transform: none !important;
 }
 
+/* ---------- plain summary (resumo leigo) ---------- */
+.plain {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--tier) 7%, var(--surface)) 0%, var(--surface) 60%);
+  box-shadow: var(--panel-shadow);
+}
+
+.plain__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: start;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tier) 14%, transparent);
+  color: var(--tier);
+  font: 700 12px/1 var(--font-ui);
+  letter-spacing: 0.01em;
+}
+
+.plain__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tier);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--tier) 65%, transparent);
+  animation: ping 1.8s var(--ease-out) infinite;
+}
+
+.plain__lead {
+  margin: 0;
+  color: var(--text);
+  font: 500 17px/1.42 var(--font-ui);
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+.plain__action {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tier) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tier) 22%, transparent);
+  color: var(--text);
+  font: 600 13px/1.4 var(--font-ui);
+}
+
+.plain__action svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--tier);
+}
+
+/* ---------- term (glossário / tooltip) ---------- */
+.term {
+  position: relative;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 50%, transparent);
+  text-underline-offset: 3px;
+  cursor: help;
+  outline: none;
+}
+
+.term__tip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 600;
+  width: max-content;
+  max-width: 260px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0b1020;
+  color: #e6eaf2;
+  font: 500 12px/1.45 var(--font-ui);
+  letter-spacing: 0;
+  text-align: left;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 0.16s var(--ease-out), transform 0.16s var(--ease-out);
+}
+
+.term:hover .term__tip,
+.term:focus-visible .term__tip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.exposure__action-label {
+  font-weight: 700;
+}
+
 /* ---------- map (leaflet) ---------- */
 .reentry-map,
 .reentry-map__canvas,
@@ -901,6 +1024,12 @@
   animation: shimmer 1.4s linear infinite;
 }
 
+/* shimmer escuro sobre painéis claros */
+.rail .skeleton span {
+  background: linear-gradient(90deg, rgba(15, 23, 41, 0.05), rgba(15, 23, 41, 0.11), rgba(15, 23, 41, 0.05));
+  background-size: 200% 100%;
+}
+
 .empty-state {
   color: var(--text-dim);
   font: 400 12px/1.5 var(--font-ui);
@@ -981,6 +1110,9 @@
 }
 
 @media (max-width: 560px) {
+  .topbar__tag {
+    display: none;
+  }
   .stage__head {
     flex-direction: column;
   }

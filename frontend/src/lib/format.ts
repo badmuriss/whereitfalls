@@ -26,6 +26,32 @@ export function formatWindow(start: string, end: string): string {
   return `${formatUtc(start)} → ${formatUtc(end)}`;
 }
 
+/**
+ * Tempo relativo em linguagem de leigo ("em cerca de 14 horas", "há 2 dias").
+ * Usado como leitura primária; o relógio T- HH:MM:SS fica como detalhe técnico.
+ */
+export function humanCountdown(targetIso: string, now: number = Date.now()): {
+  label: string;
+  past: boolean;
+} {
+  const diffMs = new Date(targetIso).getTime() - now;
+  const past = diffMs < 0;
+  const mins = Math.round(Math.abs(diffMs) / 60000);
+  const prefix = past ? "há" : "em cerca de";
+
+  let body: string;
+  if (mins < 1) body = past ? "instantes" : "menos de 1 minuto";
+  else if (mins < 60) body = `${mins} min`;
+  else if (mins < 60 * 36) {
+    const hours = Math.round(mins / 60);
+    body = `${hours} ${hours === 1 ? "hora" : "horas"}`;
+  } else {
+    const days = Math.round(mins / 1440);
+    body = `${days} ${days === 1 ? "dia" : "dias"}`;
+  }
+  return { label: `${prefix} ${body}`, past };
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
