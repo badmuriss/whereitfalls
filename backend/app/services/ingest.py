@@ -5,6 +5,7 @@ from typing import Any
 
 import httpx
 
+from app.core.cache import TTLCache
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.models.domain import Confidence, ObjectType
@@ -16,6 +17,12 @@ class ReentrySource(StrEnum):
 
 
 SPACETRACK_BASE = "https://www.space-track.org"
+
+# Caches de processo. Compartilhados entre requisições para respeitar o limite
+# do Space-Track (proíbe rebuscar o mesmo GP em < 1h). GP cacheia negativos
+# (None) para não reconsultar NORADs sem ephemeris a cada ciclo.
+_GP_CACHE: TTLCache[int, dict[str, Any] | None] = TTLCache()
+_TIP_CACHE: TTLCache[int, list[dict[str, Any]]] = TTLCache()
 
 
 @dataclass(frozen=True)
@@ -57,6 +64,8 @@ class SpaceTrackClient:
         return self.settings.spacetrack_user, self.settings.spacetrack_pass
 
     async def login(self, client: httpx.AsyncClient) -> None:
+        if getattr(client, "_wif_logged_in", False):
+            return
         user, password = self._require_credentials()
         response = await client.post(
             f"{SPACETRACK_BASE}/ajaxauth/login",
@@ -68,6 +77,7 @@ class SpaceTrackClient:
                 "Space-Track rejected the configured credentials.",
                 status_code=502,
             )
+        client._wif_logged_in = True  # type: ignore[attr-defined]
 
     async def fetch_recent_tips(self, limit: int = 5) -> list[dict[str, Any]]:
         async with httpx.AsyncClient(
@@ -95,17 +105,53 @@ class SpaceTrackClient:
             )
         return payload
 
-    async def fetch_gp(self, norad_id: int, client: httpx.AsyncClient) -> dict[str, Any] | None:
+    async def _query_tips(self, client: httpx.AsyncClient, limit: int) -> list[dict[str, Any]]:
         response = await client.get(
-            f"/basicspacedata/query/class/gp/NORAD_CAT_ID/{norad_id}/format/json"
+            "/basicspacedata/query/class/tip/orderby/MSG_EPOCH%20desc/format/json",
+            params={"limit": str(limit)},
         )
         if response.status_code >= 400:
-            return None
+            raise AppError(
+                "spacetrack_query_failed",
+                f"Space-Track TIP query failed with HTTP {response.status_code}.",
+                status_code=502,
+            )
         payload = response.json()
-        if not isinstance(payload, list) or not payload:
-            return None
-        first = payload[0]
-        return first if isinstance(first, dict) else None
+        if not isinstance(payload, list):
+            raise AppError(
+                "spacetrack_unexpected_response",
+                "Space-Track returned an unexpected TIP payload.",
+                status_code=502,
+            )
+        return [tip for tip in payload if isinstance(tip, dict)]
+
+    async def _query_gp_batch(
+        self,
+        norad_ids: list[int],
+        client: httpx.AsyncClient,
+    ) -> dict[int, dict[str, Any]]:
+        """Uma única consulta GP para todos os NORADs (lista separada por vírgula).
+
+        Evita o padrão que motivou a suspensão da conta: uma requisição /gp por
+        objeto. Ver guia de operadores REST do Space-Track (listas com vírgula).
+        """
+        ids = ",".join(str(n) for n in norad_ids)
+        response = await client.get(
+            f"/basicspacedata/query/class/gp/NORAD_CAT_ID/{ids}/format/json"
+        )
+        if response.status_code >= 400:
+            return {}
+        payload = response.json()
+        if not isinstance(payload, list):
+            return {}
+        result: dict[int, dict[str, Any]] = {}
+        for row in payload:
+            if not isinstance(row, dict):
+                continue
+            norad_id = _parse_int(row.get("NORAD_CAT_ID"))
+            if norad_id is not None:
+                result[norad_id] = row
+        return result
 
     async def fetch_reentry_candidates(self, limit: int = 6) -> list[ReentryCandidate]:
         async with httpx.AsyncClient(
@@ -113,45 +159,69 @@ class SpaceTrackClient:
             timeout=30,
             follow_redirects=True,
         ) as client:
-            await self.login(client)
-            response = await client.get(
-                "/basicspacedata/query/class/tip/orderby/MSG_EPOCH%20desc/format/json",
-                params={"limit": str(limit)},
-            )
-            if response.status_code >= 400:
-                raise AppError(
-                    "spacetrack_query_failed",
-                    f"Space-Track TIP query failed with HTTP {response.status_code}.",
-                    status_code=502,
-                )
-            tips = response.json()
-            if not isinstance(tips, list):
-                raise AppError(
-                    "spacetrack_unexpected_response",
-                    "Space-Track returned an unexpected TIP payload.",
-                    status_code=502,
-                )
+            tips = await self._tips_with_cache(client, limit)
+            parsed = [(tip, _parse_int(tip.get("NORAD_CAT_ID"))) for tip in tips]
+            norad_ids = sorted({nid for _, nid in parsed if nid is not None})
+            gp_map = await self._gp_map_with_cache(client, norad_ids)
 
-            candidates: list[ReentryCandidate] = []
-            for tip in tips:
-                if not isinstance(tip, dict):
-                    continue
-                candidate = await self._candidate_from_tip(tip, client)
-                if candidate is not None:
-                    candidates.append(candidate)
-            return candidates
+        candidates: list[ReentryCandidate] = []
+        for tip, norad_id in parsed:
+            gp = gp_map.get(norad_id) if norad_id is not None else None
+            candidate = self._candidate_from_tip(tip, gp)
+            if candidate is not None:
+                candidates.append(candidate)
+        return candidates
 
-    async def _candidate_from_tip(
+    async def _tips_with_cache(
+        self,
+        client: httpx.AsyncClient,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        cached = _TIP_CACHE.get(limit)
+        if not TTLCache.is_miss(cached):
+            return cached  # type: ignore[return-value]
+        await self.login(client)
+        tips = await self._query_tips(client, limit)
+        ttl_minutes = self.settings.spacetrack_tip_cache_minutes
+        if ttl_minutes > 0:
+            _TIP_CACHE.set(limit, tips, ttl_minutes * 60)
+        return tips
+
+    async def _gp_map_with_cache(
+        self,
+        client: httpx.AsyncClient,
+        norad_ids: list[int],
+    ) -> dict[int, dict[str, Any]]:
+        result: dict[int, dict[str, Any]] = {}
+        missing: list[int] = []
+        for norad_id in norad_ids:
+            cached = _GP_CACHE.get(norad_id)
+            if TTLCache.is_miss(cached):
+                missing.append(norad_id)
+            elif cached is not None:
+                result[norad_id] = cached  # type: ignore[assignment]
+        if not missing:
+            return result
+        await self.login(client)
+        fetched = await self._query_gp_batch(missing, client)
+        ttl = self.settings.spacetrack_gp_cache_minutes * 60
+        for norad_id in missing:
+            gp = fetched.get(norad_id)
+            _GP_CACHE.set(norad_id, gp, ttl)
+            if gp is not None:
+                result[norad_id] = gp
+        return result
+
+    def _candidate_from_tip(
         self,
         tip: dict[str, Any],
-        client: httpx.AsyncClient,
+        gp: dict[str, Any] | None,
     ) -> ReentryCandidate | None:
         norad_id = _parse_int(tip.get("NORAD_CAT_ID"))
         decay_epoch = _parse_spacetrack_datetime(tip.get("DECAY_EPOCH"))
         if norad_id is None or decay_epoch is None:
             return None
 
-        gp = await self.fetch_gp(norad_id, client)
         uncertainty = max(30, _parse_int(tip.get("WINDOW")) or 1440)
         object_name = _string_or_none(gp.get("OBJECT_NAME") if gp else None)
         object_type = _object_type(gp.get("OBJECT_TYPE") if gp else None)
