@@ -144,9 +144,10 @@ export function ReentryMap({ contextRisks, focusedRegions, focusedDetail, loadin
         L.marker([risk.lat, risk.lon], {
           icon: L.divIcon({
             className: `rmk rmk--${t.tier}${isLead ? " rmk--lead" : ""}`,
-            html: `<b>${risk.region}</b><i>${scoreToIndex(risk.score)}</i>`,
-            iconSize: [58, 26],
-            iconAnchor: [29, 13],
+            html: `<b>${risk.label ?? risk.region}</b><i>${scoreToIndex(risk.score)}</i>`,
+            // sem iconSize: o pill dimensiona ao conteúdo; centramos via CSS transform
+            iconSize: undefined,
+            iconAnchor: [0, 0],
           }),
           keyboard: false,
         })

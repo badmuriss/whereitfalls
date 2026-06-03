@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { GLOSSARY } from "../lib/labels";
 
@@ -9,19 +9,52 @@ interface TermProps {
   children?: ReactNode;
 }
 
+const TIP_WIDTH = 260;
+
 /**
  * Termo técnico com explicação em hover/foco — torna o jargão acessível ao
- * público leigo sem poluir a interface. Tooltip CSS, acessível por teclado.
+ * público leigo sem poluir a interface. O balão usa posição `fixed` calculada
+ * no momento da exibição, então não entra no fluxo (não cria scroll nos painéis)
+ * nem é cortado por containers com overflow.
  */
 export function Term({ term, children }: TermProps) {
   const definition = GLOSSARY[term];
+  const ref = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
   if (!definition) return <>{children ?? term}</>;
+
+  function show() {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const left = Math.min(Math.max(8, r.left), window.innerWidth - TIP_WIDTH - 8);
+    setPos({ top: r.top, left });
+  }
+  const hide = () => setPos(null);
+
   return (
-    <span className="term" tabIndex={0} role="note" aria-label={`${term}: ${definition}`}>
+    <span
+      ref={ref}
+      className="term"
+      tabIndex={0}
+      role="note"
+      aria-label={`${term}: ${definition}`}
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+    >
       {children ?? term}
-      <span className="term__tip" role="tooltip">
-        {definition}
-      </span>
+      {pos ? (
+        <span
+          className="term__tip"
+          role="tooltip"
+          style={{ top: pos.top, left: pos.left, width: TIP_WIDTH }}
+        >
+          {definition}
+        </span>
+      ) : null}
     </span>
   );
 }

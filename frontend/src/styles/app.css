@@ -94,30 +94,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
-
-  /* Painel claro (Ameba command-center): re-escopa os tokens de design para
-     dark-on-light. Todo componente filho herda a versão clara sem edição. */
-  --surface: var(--panel-light);
-  --surface-2: var(--panel-light-2);
-  --surface-3: var(--panel-light-3);
-  --text: var(--ink);
-  --text-dim: var(--ink-dim);
-  --text-mute: var(--ink-mute);
-  --hairline: var(--panel-hairline);
-  --hairline-2: var(--panel-hairline-2);
-  --accent: #0d9488; /* teal escuro — contraste AA sobre branco */
-  --tier-monitor: var(--tier-monitor-ink);
-  --tier-attention: var(--tier-attention-ink);
-  --tier-elevated: var(--tier-elevated-ink);
-  --tier-critical: var(--tier-critical-ink);
-}
-
-/* elevação das superfícies claras sobre a casca escura */
-.rail .panel,
-.rail .stat {
-  box-shadow: var(--panel-shadow);
 }
 
 /* ---------- panels ---------- */
@@ -507,6 +486,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.exposure__lead > div {
+  min-width: 0;
+}
+
+.exposure__region {
+  overflow-wrap: anywhere;
 }
 
 .exposure__region-label {
@@ -575,6 +563,11 @@
   gap: 7px;
   font: 500 12px/1.3 var(--font-ui);
   color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.exposure__assets li svg {
+  flex: 0 0 auto;
 }
 
 .exposure__assets li svg {
@@ -740,8 +733,7 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--tier) 7%, var(--surface)) 0%, var(--surface) 60%);
-  box-shadow: var(--panel-shadow);
+    linear-gradient(180deg, color-mix(in srgb, var(--tier) 10%, var(--surface)) 0%, var(--surface) 60%);
 }
 
 .plain__chip {
@@ -802,12 +794,9 @@
 }
 
 .term__tip {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 8px);
+  position: fixed;
   z-index: 600;
-  width: max-content;
-  max-width: 260px;
+  transform: translateY(calc(-100% - 8px));
   padding: 9px 11px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -817,16 +806,13 @@
   letter-spacing: 0;
   text-align: left;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  transform: translateY(4px);
   pointer-events: none;
-  transition: opacity 0.16s var(--ease-out), transform 0.16s var(--ease-out);
+  animation: term-in 0.16s var(--ease-out);
 }
 
-.term:hover .term__tip,
-.term:focus-visible .term__tip {
-  opacity: 1;
-  transform: translateY(0);
+@keyframes term-in {
+  from { opacity: 0; transform: translateY(calc(-100% - 4px)); }
+  to { opacity: 1; transform: translateY(calc(-100% - 8px)); }
 }
 
 .exposure__action-label {
@@ -940,6 +926,7 @@
   display: flex !important;
   align-items: center;
   gap: 5px;
+  width: max-content;
   padding: 3px 7px;
   border-radius: 7px;
   background: rgba(6, 8, 15, 0.82);
@@ -947,6 +934,8 @@
   box-shadow: 0 4px 16px color-mix(in srgb, var(--tier) 28%, transparent);
   white-space: nowrap;
   backdrop-filter: blur(8px);
+  /* iconAnchor [0,0] põe o canto no ponto; centramos o pill sobre ele */
+  transform: translate(-50%, -50%);
 }
 
 .rmk b {
@@ -962,7 +951,7 @@
 }
 
 .rmk--lead {
-  transform: scale(1.12);
+  transform: translate(-50%, -50%) scale(1.12);
   z-index: 600;
 }
 
@@ -1022,12 +1011,6 @@
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
-}
-
-/* shimmer escuro sobre painéis claros */
-.rail .skeleton span {
-  background: linear-gradient(90deg, rgba(15, 23, 41, 0.05), rgba(15, 23, 41, 0.11), rgba(15, 23, 41, 0.05));
-  background-size: 200% 100%;
 }
 
 .empty-state {
