@@ -1,0 +1,6 @@
+# Entregáveis: versiona só o Documento de Solução e os Slides.
+# Roteiro de vídeos, links e README ficam locais (não versionados).
+*
+!.gitignore
+!WhereItFalls-Documento-Solucao.pdf
+!WhereItFalls-Slides.pdf
