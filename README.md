@@ -1,104 +1,88 @@
 # WhereItFalls
 
-**Alerta de queda de detritos espaciais para defesa civil, aviação e população.**
+**Space debris reentry ground-risk alerting for civil defense, aviation, and the public.**
 
-Sistema que consome previsões de reentrada de objetos espaciais (satélites mortos, estágios de foguete, detritos), calcula o **corredor de risco no solo** e dispara alertas (mapa de calor, webhook) para regiões, aeroportos e órgãos que estão sob a faixa de incerteza.
+Consumes orbital reentry predictions (defunct satellites, rocket bodies, trackable debris), propagates ground-track uncertainty corridors, intersects them with airports, regions, and population density, and emits risk heatmaps and webhook alerts.
 
-> Eles evitam colisão lá em cima. **WhereItFalls avisa quem está embaixo.**
+> They avoid collisions up there. **WhereItFalls warns who is underneath.**
 
-Projeto da **Global Solution FIAP — "Space Connect"** (economia espacial). Entrega: **2026-06-09**.
+Built for **FIAP Global Solution — "Space Connect"** (space economy).
 
 ---
 
-## O problema (resumo)
+## Problem summary
 
-- 1 a 2 satélites Starlink reentram **por dia**; projeção de ~5/dia. Um objeto rastreável reentra a cada ~2,5 dias.
-- Quedas reais recentes: Falcon 9 na Polônia (2025), aldeia no Quênia, Long March 5B sobre Indonésia/Malásia (2022).
-- Estudo (Byers et al., *Nature Sci. Reports*): ~**10% de chance** de uma vítima humana por detrito de foguete na próxima década; ~26%/ano de detrito cruzar espaço aéreo movimentado.
-- FAA, UNOOSA e IAA **pedem** um sistema de aviso para afastar aeronaves/pessoas. **Não existe alerta regional grátis e acessível** — só bancos de dados de especialista.
+- 1 to 2 Starlink satellites reenter **every day** (projected ~5/day); a trackable object reenters roughly every 2.5 days.
+- Recent real debris landings include a Falcon 9 stage in Poland (2025), a rocket ring in Kenya, and a Long March 5B core over Indonesia/Malaysia (2022).
+- Byers et al. (*Nature Scientific Reports*) estimate a **~10% chance** of human casualty from rocket debris over the next decade and ~26%/year chance of debris crossing busy airspace.
+- FAA, UNOOSA, and IAA advocate accessible regional reentry warnings; today data stays locked inside specialist catalogs.
 
-Detalhes e fontes em [`docs/RESEARCH.md`](docs/RESEARCH.md).
+Sources and background research live in [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
-## A solução
+## Solution pipeline
 
-Pipeline backend (Python/FastAPI) que:
+Python / FastAPI backend that:
 
-1. **Ingere** previsões de reentrada (Space-Track TIP + CelesTrak + Aerospace CORDS).
-2. **Propaga** a órbita na janela de incerteza (skyfield) → ground-track.
-3. **Calcula** o corredor de risco (shapely) e cruza com aeroportos / regiões BR / densidade populacional (PostGIS).
-4. **Pontua** o risco por região/ativo.
-5. **Alerta**: mapa de calor (frontend React + globo 3D) e webhook para assinantes.
+1. **Ingests** reentry forecasts (Space-Track TIP + CelesTrak + Aerospace CORDS).
+2. **Propagates** orbits across the reentry uncertainty window (`skyfield` / SGP4) into a ground-track.
+3. **Computes** the ground risk corridor (`shapely`) and intersects airports, Brazilian regions, and population layers (`PostGIS`).
+4. **Scores** risk per region and critical asset.
+5. **Alerts** via a React 3D globe heatmap dashboard and subscriber webhooks.
 
-Foco inicial: **Brasil** (baixa latitude = mais sobrevoos de corpos de foguete; DECEA controla espaço aéreo enorme; base de Alcântara).
-
-## Modelo de negócio
-
-API **freemium**: tier público grátis (bem social + adoção) + tiers pagos (SLA, alerta por região, histórico, score de risco, webhook). Clientes: **defesa civil / DECEA / FAB**, **aviação** (companhias, aeroportos), **seguradoras** (aviação + responsabilidade espacial), portos/marítimo. Mercado SSA: US$ 1,7–2,3 bi (2025/26) → 2,8–5 bi (2030–34). COGS ~zero (dado-fonte grátis).
+Initial geographic focus: **Brazil** (low latitude increases rocket-body overflights, large DECEA airspace, Alcântara launch corridor).
 
 ## Status
 
-🟠 **Protótipo em implementação.** O repositório já tem backend FastAPI,
-ingest real do Space-Track TIP/GP com cache curto e fallback demo, serviços de
-órbita/risco, API `/v1`, frontend React/Vite com dashboard
-"Orbital Mission Control", logo inicial e Docker Compose local.
+**Working prototype.** Includes the FastAPI backend, real Space-Track TIP/GP ingestion with short-lived cache and demo fallback, orbital/risk services, `/v1` REST API, React + Vite "Orbital Mission Control" dashboard, and local Docker Compose setup.
 
-## Estrutura
+## Repository structure
 
-```
+```text
 whereitfalls/
-├── docs/                 # pesquisa, arquitetura, plano, fontes de dados, API, frontend
-├── backend/              # FastAPI + ingest Space-Track + serviços orbit/risk + testes
-├── frontend/             # React + Vite + dashboard + assets de marca
-├── data/                 # seeds geográficos (regiões BR, aeroportos, fronteiras)
-├── .claude/skills/       # skills do projeto — formato Claude Code
-└── .codex/skills/        # mesmas skills — formato Codex
+├── docs/       # research, architecture, data sources, API spec, frontend spec
+├── backend/    # FastAPI, Space-Track ingestion, orbit/risk engine, tests
+├── frontend/   # React + Vite dashboard and brand assets
+└── data/       # geographic seeds (Brazilian regions, airports, borders)
 ```
 
-## Documentação
+## Documentation
 
-| Doc | Conteúdo |
-|-----|----------|
-| [docs/RESEARCH.md](docs/RESEARCH.md) | Pesquisa do tema, concorrentes, caso de negócio + social, fontes |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arquitetura do sistema, fluxo de dados, componentes |
-| [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) | Space-Track TIP, CelesTrak, CORDS, datasets, auth, rate limits |
-| [docs/API.md](docs/API.md) | Design dos endpoints REST, tiers freemium |
-| [docs/FRONTEND.md](docs/FRONTEND.md) | Design system espaço/tech + regras anti-AI |
-| [docs/PLAN.md](docs/PLAN.md) | Escopo MVP × stretch, roadmap de 15 dias |
+| Doc | Contents |
+| --- | --- |
+| [`docs/RESEARCH.md`](docs/RESEARCH.md) | Problem research, existing players, social/business case, sources |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture, data flow, and components |
+| [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | Space-Track TIP, CelesTrak, CORDS, datasets, auth, rate limits |
+| [`docs/API.md`](docs/API.md) | REST endpoint design and tier structure |
+| [`docs/FRONTEND.md`](docs/FRONTEND.md) | Mission-control UI design system |
+| [`docs/PLAN.md`](docs/PLAN.md) | MVP scope and delivery roadmap |
 
 ## Stack
 
-Python · FastAPI · APScheduler · skyfield/sgp4 · shapely/geopandas · PostgreSQL/PostGIS · React + Vite + TypeScript · react-globe.gl / Cesium · Docker.
+`Python` · `FastAPI` · `APScheduler` · `skyfield` / `sgp4` · `shapely` / `geopandas` · `PostgreSQL` / `PostGIS` · `React` · `Vite` · `TypeScript` · `react-globe.gl` · `Docker`
 
-## Rodar local
+## Run locally
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-Backend: `http://localhost:8002` · Swagger: `http://localhost:8002/docs` · Frontend:
-`http://localhost:5173` · PostGIS local: `localhost:55432`.
+- Backend: `http://localhost:8002`
+- Swagger UI: `http://localhost:8002/docs`
+- Frontend: `http://localhost:5173`
+- Local PostGIS: `localhost:55432`
 
-Credenciais externas:
+### External credentials
 
-- Space-Track: crie uma conta gratuita em `https://www.space-track.org/auth/createAccount`
-  e preencha `SPACETRACK_USER`/`SPACETRACK_PASS`.
-- Assinaturas de alerta (canal webhook) são gratuitas/simuladas neste protótipo
-  acadêmico. Não há envio de e-mail neste MVP.
-
-Smoke de integrações:
+- **Space-Track (optional for live TIP/GP feeds):** create a free account at `https://www.space-track.org/auth/createAccount` and set `SPACETRACK_USER` and `SPACETRACK_PASS` in `.env`. Without credentials or a reachable DB, the API falls back cleanly to cached demo fixtures.
 
 ```bash
+# Integration smoke tests
 curl -X POST http://localhost:8002/v1/ingest/spacetrack/smoke
 curl -X POST http://localhost:8002/v1/ingest/spacetrack/sync
 ```
 
-Com `SPACETRACK_USER` e `SPACETRACK_PASS`, `/v1/reentries`, `/v1/risk` e
-`/v1/risk/heatmap` tentam usar TIP/GP reais e gravam previsões no banco quando
-`DATABASE_URL` está disponível. Se o banco ou a fonte externa falhar, a API
-mantém cache/demo local para não derrubar a apresentação.
-
-Sem Docker:
+### Without Docker
 
 ```bash
 cd backend && uv sync --dev && uv run pytest
